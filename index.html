@@ -1,0 +1,91 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IQ Smart Trader Pro</title>
+<style>
+body {
+  margin: 0;
+  padding: 20px;
+  background: #101827;
+  color: white;
+  font-family: Arial, sans-serif;
+}
+.container {
+  max-width: 600px;
+  margin: auto;
+}
+h1 {
+  text-align: center;
+  color: #22c55e;
+}
+.card {
+  background: #1e293b;
+  padding: 22px;
+  border-radius: 15px;
+  margin-top: 20px;
+}
+.price {
+  font-size: 30px;
+  text-align: center;
+  margin: 20px;
+}
+.signal {
+  text-align: center;
+  font-size: 28px;
+  font-weight: bold;
+  padding: 20px;
+  border-radius: 12px;
+  background: #334155;
+}
+button {
+  width: 100%;
+  padding: 15px;
+  border: 0;
+  border-radius: 10px;
+  background: #22c55e;
+  color: #07111f;
+  font-size: 18px;
+  font-weight: bold;
+  margin-top: 20px;
+}
+small { color: #94a3b8; }
+</style>
+</head>
+<body>
+<div class="container">
+<h1>IQ SMART TRADER PRO</h1>
+<div class="card">
+<h2>EUR/USD</h2>
+<p>Timeframe: 5 Minutes</p>
+<div class="price" id="price">Waiting for data</div>
+</div>
+<div class="card">
+<h2>Trading Signal</h2>
+<div class="signal" id="signal">WAIT</div>
+<p id="details">Upload market data to analyze.</p>
+<button onclick="analyze()">ANALYZE</button>
+</div>
+<div class="card">
+<h3>Technical Indicators</h3>
+<p id="rsi">RSI: --</p>
+<p id="macd">MACD: --</p>
+<p id="trend">Trend: --</p>
+</div>
+<small>Educational analysis tool. No guaranteed trading results.</small>
+</div>
+<script>
+function analyze() {
+  document.getElementById("signal").innerText = "WAIT";
+  document.getElementById("details").innerText =
+    "No market data connected yet. Please upload EUR/USD CSV data.";
+  document.getElementById("price").innerText = "No data";
+  document.getElementById("rsi").innerText = "RSI: --";
+  document.getElementById("macd").innerText = "MACD: --";
+  document.getElementById("trend").innerText = "Trend: --";
+}
+</script>
+</body>
+</html>
