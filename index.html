@@ -1,57 +1,22 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>IQ Smart Trader Pro</title>
 <style>
-body {
-  margin: 0;
-  padding: 20px;
-  background: #101827;
-  color: white;
-  font-family: Arial, sans-serif;
-}
-.container {
-  max-width: 600px;
-  margin: auto;
-}
-h1 {
-  text-align: center;
-  color: #22c55e;
-}
-.card {
-  background: #1e293b;
-  padding: 22px;
-  border-radius: 15px;
-  margin-top: 20px;
-}
-.price {
-  font-size: 30px;
-  text-align: center;
-  margin: 20px;
-}
-.signal {
-  text-align: center;
-  font-size: 28px;
-  font-weight: bold;
-  padding: 20px;
-  border-radius: 12px;
-  background: #334155;
-}
-button {
-  width: 100%;
-  padding: 15px;
-  border: 0;
-  border-radius: 10px;
-  background: #22c55e;
-  color: #07111f;
-  font-size: 18px;
-  font-weight: bold;
-  margin-top: 20px;
-}
-small { color: #94a3b8; }
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;padding:20px;background:#101827;color:#f8fafc;font-family:Arial,sans-serif}
+.container{max-width:680px;margin:auto}
+h1{text-align:center;color:#22c55e;font-size:clamp(25px,6vw,38px)}
+.card{background:#1e293b;padding:22px;border-radius:16px;margin:20px 0}
+.price{font-size:clamp(28px,7vw,42px);text-align:center;margin:24px 0;overflow-wrap:anywhere}
+.signal{text-align:center;font-size:30px;font-weight:bold;padding:20px;border-radius:12px;background:#334155}
+button{width:100%;padding:16px;border:0;border-radius:10px;background:#22c55e;color:#07111f;font-size:18px;font-weight:bold;margin-top:18px}
+small,.muted{color:#94a3b8}
+.metric{padding:10px 0;border-bottom:1px solid #334155}
+.good{color:#22c55e}.bad{color:#f87171}.warn{color:#fbbf24}
 </style>
 </head>
 <body>
@@ -60,32 +25,107 @@ small { color: #94a3b8; }
 <div class="card">
 <h2>EUR/USD</h2>
 <p>Timeframe: 5 Minutes</p>
-<div class="price" id="price">Waiting for data</div>
+<div class="price" id="price">Loading CSV data…</div>
+<p class="muted" id="status">Trying to load EURUSD_5m.csv from this GitHub repository.</p>
 </div>
 <div class="card">
 <h2>Trading Signal</h2>
 <div class="signal" id="signal">WAIT</div>
-<p id="details">Upload market data to analyze.</p>
-<button onclick="analyze()">ANALYZE</button>
+<p id="details">Waiting for CSV data.</p>
+<button id="analyzeBtn" type="button">ANALYZE</button>
 </div>
 <div class="card">
 <h3>Technical Indicators</h3>
-<p id="rsi">RSI: --</p>
-<p id="macd">MACD: --</p>
-<p id="trend">Trend: --</p>
+<p class="metric" id="rsi">RSI (14): --</p>
+<p class="metric" id="macd">MACD (12,26,9): --</p>
+<p class="metric" id="trend">Trend (SMA 20): --</p>
+<p class="metric" id="candles">Candles loaded: --</p>
 </div>
-<small>Educational analysis tool. No guaranteed trading results.</small>
+<small>Educational analysis only. Signals are not financial advice and do not guarantee results. Historical CSV data may be delayed and does not represent live prices.</small>
 </div>
 <script>
-function analyze() {
-  document.getElementById("signal").innerText = "WAIT";
-  document.getElementById("details").innerText =
-    "No market data connected yet. Please upload EUR/USD CSV data.";
-  document.getElementById("price").innerText = "No data";
-  document.getElementById("rsi").innerText = "RSI: --";
-  document.getElementById("macd").innerText = "MACD: --";
-  document.getElementById("trend").innerText = "Trend: --";
+let candles = [];
+
+function parseCSV(text) {
+  const lines = text.trim().split(/\r?\n/);
+  if (lines.length < 2) throw new Error("CSV file is empty or has no data rows.");
+  const headers = lines[0].split(",").map(x => x.trim().toLowerCase());
+  const idx = {};
+  ["open","high","low","close"].forEach(k => {
+    idx[k] = headers.indexOf(k);
+    if (idx[k] < 0) throw new Error('CSV is missing the "' + k + '" column.');
+  });
+  const rows = [];
+  for (let i=1;i<lines.length;i++) {
+    const cols = lines[i].split(",");
+    const row = {};
+    for (const k of ["open","high","low","close"]) row[k] = Number(cols[idx[k]]);
+    if (["open","high","low","close"].every(k => Number.isFinite(row[k]) && row[k] > 0)) rows.push(row);
+  }
+  if (!rows.length) throw new Error("No valid OHLC rows found in CSV.");
+  return rows;
 }
+function ema(values, period) {
+  const k=2/(period+1), out=[];
+  let prev=values[0];
+  out.push(prev);
+  for(let i=1;i<values.length;i++){prev=values[i]*k+prev*(1-k);out.push(prev);}
+  return out;
+}
+function calcRSI(values, period=14) {
+  if(values.length<=period) return null;
+  let gain=0,loss=0;
+  for(let i=1;i<=period;i++){const d=values[i]-values[i-1];gain+=Math.max(d,0);loss+=Math.max(-d,0);}
+  let avgG=gain/period,avgL=loss/period;
+  for(let i=period+1;i<values.length;i++){
+    const d=values[i]-values[i-1];
+    avgG=(avgG*(period-1)+Math.max(d,0))/period;
+    avgL=(avgL*(period-1)+Math.max(-d,0))/period;
+  }
+  if(avgL===0) return 100;
+  return 100-(100/(1+avgG/avgL));
+}
+function analyze() {
+  if(candles.length < 35) {
+    document.getElementById("signal").textContent="WAIT";
+    document.getElementById("details").textContent="Need at least 35 valid candles. Current: "+candles.length;
+    return;
+  }
+  const closes=candles.map(c=>c.close), last=closes.at(-1);
+  const rsi=calcRSI(closes);
+  const fast=ema(closes,12), slow=ema(closes,26);
+  const macdLine=fast.map((v,i)=>v-slow[i]);
+  const signalLine=ema(macdLine,9);
+  const m=macdLine.at(-1), s=signalLine.at(-1);
+  const sma20=closes.slice(-20).reduce((a,b)=>a+b,0)/20;
+  let signal="WAIT", reason="Indicators do not show a clear combined direction.";
+  if(rsi!==null && rsi>50 && m>s && last>sma20){signal="BUY";reason="RSI above 50, MACD above signal line, and price above SMA 20.";}
+  else if(rsi!==null && rsi<50 && m<s && last<sma20){signal="SELL";reason="RSI below 50, MACD below signal line, and price below SMA 20.";}
+  document.getElementById("price").textContent=last.toFixed(5);
+  document.getElementById("signal").textContent=signal;
+  document.getElementById("signal").className="signal "+(signal==="BUY"?"good":signal==="SELL"?"bad":"warn");
+  document.getElementById("details").textContent=reason;
+  document.getElementById("rsi").textContent="RSI (14): "+rsi.toFixed(2);
+  document.getElementById("macd").textContent="MACD: "+m.toFixed(6)+" | Signal: "+s.toFixed(6);
+  document.getElementById("trend").textContent="SMA 20: "+sma20.toFixed(5)+" | "+(last>sma20?"Price above average":"Price below average");
+  document.getElementById("candles").textContent="Candles loaded: "+candles.length;
+}
+async function loadCSV(){
+  const status=document.getElementById("status");
+  try{
+    const response=await fetch("./EURUSD_5m.csv",{cache:"no-store"});
+    if(!response.ok) throw new Error("Could not fetch CSV (HTTP "+response.status+"). Check that the file is named exactly EURUSD_5m.csv and is in the repository root.");
+    candles=parseCSV(await response.text());
+    status.textContent="CSV loaded successfully. Historical candles: "+candles.length;
+    analyze();
+  }catch(err){
+    status.textContent=err.message;
+    document.getElementById("price").textContent="No data";
+    document.getElementById("details").textContent="CSV could not be loaded. Verify the file name and repository location.";
+  }
+}
+document.getElementById("analyzeBtn").addEventListener("click",analyze);
+loadCSV();
 </script>
 </body>
 </html>
